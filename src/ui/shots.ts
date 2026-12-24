@@ -1,0 +1,19 @@
+import { useEffect, useState } from 'preact/hooks';
+import { Viewer, type Wear } from '../three/viewer';
+import { byId, getImg, me, wears, type Profile } from '../logic/store';
+import { toCanvas } from '../ai/photo';
+// one hidden studio renders every outfit card, one after another
+let v: Viewer | null = null, chain: Promise<any> = Promise.resolve(), bodyKey = ''; const cache = new Map<string, string>();
+/** finished pictures stay on this device, so the next visit shows them at once */
+const SHOTS = 'yijian-shots-1', at = (k: string) => { let a = 5381, b = 52711; for (let i = 0; i < k.length; i++) { a = (a * 33 ^ k.charCodeAt(i)) >>> 0; b = (b * 31 + k.charCodeAt(i)) >>> 0; } return './shot/' + a.toString(36) + b.toString(36) + k.length; };
+const disk = { async get(k: string) { try { return await (await (await caches.open(SHOTS)).match(at(k)))?.blob(); } catch { return undefined; } }, async put(k: string, b: Blob) { try { const c = await caches.open(SHOTS), all = await c.keys(); for (const o of all.slice(0, Math.max(0, all.length - 119))) await c.delete(o); await c.put(at(k), new Response(b)); } catch { /* private mode or full: only the speed-up is lost */ } } };
+export const faceKey = (p: Profile) => JSON.stringify([p.body, p.faceRect]);
+export async function applyFace(q: Viewer, p: Profile) { if (p.faceRect) { const b = await getImg('face:' + p.id); if (b) { q.setFace(await toCanvas(b), p.faceRect as any); return; } } q.setFace(null); }
+async function studio() { if (!v) { v = new Viewer(undefined, { size: [480, 600] }); v.atlasScale = .5; await v.init(me().body); bodyKey = ''; } const p = me(), k = p.id + faceKey(p); if (k !== bodyKey) { await v.setBody(p.body); await applyFace(v, p); bodyKey = k; } return v; }
+const shotKey = (ids: string[], tuck: boolean, pose: string) => [...ids.map(i => i + '.' + (byId(i)?.rev ?? '')), tuck, pose, me().id + faceKey(me())].join('|');
+export function shoot(ids: string[], tuck = false, pose = 'model', plain?: Wear[]): Promise<string> {
+  const k = plain ? JSON.stringify(plain.map(w => [w.id, w.colors, w.cut, w.acc])) + shotKey(ids, tuck, pose) : shotKey(ids, tuck, pose); const h = cache.get(k); if (h) return Promise.resolve(h);
+  const run = chain.then(async () => { const h2 = cache.get(k); if (h2) return h2; const kept = await disk.get(k); if (kept) { const u = URL.createObjectURL(kept); cache.set(k, u); return u; } const s = await studio(); await s.dress(plain ? [...await wears(ids, tuck), ...plain] : await wears(ids, tuck)); s.setPose(pose, true); s.turn(.32); s.view('full'); const c = s.snapshot(480, 600); const b = await new Promise<Blob>((r, j) => c.toBlob(x => x ? r(x) : j(new Error('画面生成失败')), 'image/webp', .9)); disk.put(k, b); const u = URL.createObjectURL(b); cache.set(k, u); if (cache.size > 80) { const o = cache.keys().next().value!; URL.revokeObjectURL(cache.get(o)!); cache.delete(o); } await new Promise(r => setTimeout(r)); return u; }); chain = run.catch(() => { }); return run;
+}
+export async function bigShot(ids: string[], tuck: boolean, w = 900, h = 1200): Promise<HTMLCanvasElement> { const r = chain.then(async () => { const s = await studio(), a = s.atlasScale; await s.dress(await wears(ids, tuck)); s.setPose('model', true); s.turn(.32); s.view('full'); const c = s.snapshot(w, h); s.atlasScale = a; return c; }); chain = r.catch(() => { }); return r; }
+export function useShot(ids: string[], tuck = false, pose = 'model', plain?: Wear[]) { const [u, set] = useState(''); const k = plain ? JSON.stringify(plain.map(q => [q.id, q.colors])) + shotKey(ids, tuck, pose) : shotKey(ids, tuck, pose); useEffect(() => { let on = true; set(''); shoot(ids, tuck, pose, plain).then(x => on && set(x)).catch(e => { console.warn(e); on && set('x'); }); return () => { on = false; }; }, [k]); return u; }

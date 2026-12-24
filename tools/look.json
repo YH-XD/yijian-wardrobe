@@ -1,0 +1,41 @@
+{
+ "female": {
+  "*eye-scale-incr": 0.45,
+  "*eye-height2-incr": 0.3,
+  "nose-scale-horiz-decr": 0.35,
+  "nose-width1-decr": 0.3,
+  "nose-width3-decr": 0.4,
+  "nose-flaring-decr": 0.4,
+  "nose-point-width-decr": 0.3,
+  "chin-width-decr": 0.45,
+  "chin-height-decr": 0.2,
+  "head-oval": 0.45,
+  "head-scale-horiz-decr": 0.12,
+  "head-scale-vert-decr": 0.2,
+  "head-scale-depth-decr": 0.12,
+  "mouth-scale-horiz-decr": 0.15,
+  "mouth-angles-up": 0.35,
+  "mouth-lowerlip-volume-incr": 0.25,
+  "mouth-upperlip-volume-incr": 0.2,
+  "neck-scale-horiz-decr": 0.25,
+  "lowerlegs-height-incr": 0.45,
+  "upperlegs-height-incr": 0.35,
+  "*hand-scale-decr": 0.2,
+  "torso-scale-horiz-decr": 0.45,
+  "*upperarm-fat-decr": 0.4,
+  "*lowerleg-fat-decr": 0.2,
+  "torso-vshape-incr": -0.2
+ },
+ "male": {
+  "*eye-scale-incr": 0.15,
+  "nose-width3-decr": 0.2,
+  "nose-flaring-decr": 0.2,
+  "mouth-angles-up": 0.2,
+  "head-scale-vert-decr": 0.15,
+  "head-scale-horiz-decr": 0.1,
+  "neck-scale-vert-incr": 0.15,
+  "lowerlegs-height-incr": 0.35,
+  "upperlegs-height-incr": 0.3,
+  "torso-vshape-incr": 0.25
+ }
+}
