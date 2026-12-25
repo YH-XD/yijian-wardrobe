@@ -6,9 +6,9 @@ const [, , what, OUT, OLD] = process.argv, n0 = ['drive', 'files', 'upgrade'].in
 const wait = t => new Promise(r => setTimeout(r, t)), PORT = 5330 + n0, CDP = 9340 + n0, prof = path.join(OUT, 'profile-' + what); fs.rmSync(prof, { recursive: true, force: true });
 // 手机用同一个 Wi-Fi 测试时是普通 http，浏览器会关掉部分功能；files 这一组在同样的条件下跑
 const HOST = what === 'files' ? 'phone.test' : 'localhost'; let root = 'dist';
-if (what === 'drive') { // 正式设置可能还没有 Client ID，这里另外打包一份带假 ID 的
-  root = path.resolve(OUT, 'dist-test'); const { build } = await import('vite'), preact = (await import('@preact/preset-vite')).default;
-  await build({ configFile: false, base: './', logLevel: 'error', build: { target: 'es2022', outDir: root, emptyOutDir: true, chunkSizeWarningLimit: 5000 }, worker: { format: 'es' }, plugins: [preact(), { name: 'fake-id', enforce: 'pre', transform: (c, id) => id.endsWith('site-config.ts') ? "export const GOOGLE_CLIENT_ID = 'test.apps.googleusercontent.com';" : null }] });
+if (what !== 'upgrade') { // 不用真的 Client ID：drive 用假的，files 用空的（测还没开通时的说明）
+  root = path.resolve(OUT, 'dist-' + what); const { build } = await import('vite'), preact = (await import('@preact/preset-vite')).default;
+  await build({ configFile: false, base: './', logLevel: 'error', build: { target: 'es2022', outDir: root, emptyOutDir: true, chunkSizeWarningLimit: 5000 }, worker: { format: 'es' }, plugins: [preact(), { name: 'fake-id', enforce: 'pre', transform: (c, id) => id.endsWith('site-config.ts') ? `export const GOOGLE_CLIENT_ID = '${what === 'drive' ? 'test.apps.googleusercontent.com' : ''}';` : null }] });
 }
 if (what === 'upgrade') root = OLD;
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', webp: 'image/webp', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/manifest+json', woff2: 'font/woff2' };
