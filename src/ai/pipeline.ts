@@ -6,7 +6,16 @@ export { bleed };
 export interface Color { hex: string; share: number; name: string }
 export async function cut(photo: HTMLCanvasElement, opt: TidyOptions = tidyDefault, alpha?: Float32Array) { const a = alpha ?? await removeBg(photo); return { alpha: a, cutout: tidy(photo, a, opt) }; }
 /** the finished shop picture: ironed as much as this kind of garment can take, laid straight, on the shared frame */
-export async function finish(photo: HTMLCanvasElement, alpha: Float32Array, opt: TidyOptions, type: string) { const t = TYPES[type], soft = t?.cat === 'outer' ? .6 : ['skirt', 'miniskirt', 'pleated'].includes(type) || !t?.cut ? .65 : 1; const { press } = await import('./press'); const o: TidyOptions = { ...opt, iron: opt.iron * soft }; const flat = tidy(photo, alpha, o); return { ...press(flat, (t?.cut?.kind as any) ?? null, opt.iron > 0), alpha: o.out }; }
+export async function finish(photo: HTMLCanvasElement, alpha: Float32Array, opt: TidyOptions, type: string, fabric?: string) { const t = TYPES[type]; const [{ press }, { iron, check }] = await Promise.all([import('./press'), import('./iron')]);
+  const o: TidyOptions = { ...opt, iron: 0, collar: t?.cut?.kind === 'top' && ['hood', 'collar', 'polo', 'shirt'].includes(t.cut.neck as string) }, r = press(tidy(photo, alpha, o), (t?.cut?.kind as any) ?? null, opt.iron > 0);
+  // padding, denim fades, knit and pleats are part of the garment: their fine relief is mostly left alone
+  const cloth = fabric === 'denim' ? 'denim' : t?.fabric, fine = !t?.cut ? 0 : cloth === 'puffer' || cloth === 'denim' ? .15 : t.fabric === 'knit' || t.fabric === 'leather' ? .4 : t.cat === 'outer' ? .8 : 1;
+  const io = { fine, folds: t?.cut?.kind === 'dress' || t?.cut?.kind === 'skirt', px: r.scale }, k = Math.min(1, opt.iron * 1.08) * (!t?.cut ? .6 : cloth === 'denim' ? .4 : 1);
+  // every result is compared with the photo; if a colour or print suffered, press again with less force
+  let canvas = r.canvas, qc: Quality = { colour: 0, print: 1, force: 0, hanger: false }; for (const m of [1, .6, .3]) { if (k <= 0) break; canvas = iron(r.canvas, { ...io, k: k * m }); qc = { ...check(r.canvas, canvas, r.scale), force: m }; if (qc.colour <= 26 && qc.print >= .74) break; }
+  let edge = 0, rim = 0; const w = photo.width, h = photo.height, a = o.out ?? alpha; for (let x = 0; x < w; x++) for (const y of [1, h - 2]) { rim++; edge += +(a[y * w + x] > .6); } for (let y = 0; y < h; y++) for (const x of [1, w - 2]) { rim++; edge += +(a[y * w + x] > .6); }
+  const warn = r.warn || (t?.cut && edge > rim * .025 ? '衣服有一部分在照片外面。退后一点，把整件拍进去会更准。' : t?.cut && t.cut.kind !== 'pants' && qc.hanger ? '领口那里好像还有衣架。取下衣架铺平再拍，或点“修边”擦掉。' : (o.dent ?? 0) > .025 ? '领口或帽子顶上好像缺了一小块。点“修边”涂回来，或换一块颜色差别大的背景再拍。' : ''); return { ...r, canvas, warn, qc, dent: o.dent, alpha: o.out }; }
+export interface Quality { colour: number; print: number; force: number; hanger: boolean }
 export async function look(cutout: HTMLCanvasElement): Promise<{ look: Look | null; vec: Float32Array | null }> { try { const v = await embed(cutout); return { look: read(v), vec: v }; } catch (e) { console.warn(e); return { look: null, vec: null }; } }
 export const fallback = guessShape;
 

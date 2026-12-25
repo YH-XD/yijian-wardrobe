@@ -1,0 +1,2 @@
+import http from 'http';import fs from 'fs';import path from 'path';const dir=process.argv[2];fs.mkdirSync(dir,{recursive:true});
+http.createServer((q,r)=>{r.setHeader('Access-Control-Allow-Origin','http://localhost:5310');r.setHeader('Access-Control-Allow-Headers','*');if(q.method!=='POST')return r.end();const n=path.basename(decodeURIComponent(q.url));const b=[];q.on('data',d=>b.push(d)).on('end',()=>{fs.writeFileSync(path.join(dir,n),Buffer.concat(b));r.end('ok')})}).listen(5399,'127.0.0.1');
