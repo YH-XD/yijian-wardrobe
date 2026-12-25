@@ -25,7 +25,9 @@ export function records(text: string): RecordRow[] {
 }
 export const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g,'');
 const groups: Record<string, string> = { tops:'top', bottoms:'bottom', dresses:'dress', outerwear:'outer', shoes:'shoes', bags:'bag', hats:'hat', eyewear:'eyewear', accessories:'acc', socks:'socks' };
-const aliases: Record<string, string> = { tshirt:'tee', longsleevetshirt:'longtee', shortsleevetshirt:'tee', tanktop:'tank', camisole:'cami', buttonupshirt:'shirt', shirt:'shirt', poloshirt:'polo', polo:'polo', sweater:'sweater', pullover:'sweater', turtleneck:'turtleneck', sweatshirt:'sweatshirt', hoodie:'hoodie', vest:'vest', cardigan:'cardigan', jacket:'jacket', denimjacket:'denimjacket', leatherjacket:'leatherjacket', blazer:'blazer', coat:'coat', trenchcoat:'coat', pufferjacket:'puffer', dress:'dress', slipdress:'slipdress', maxidress:'maxidress', jeans:'jeans', trousers:'trousers', pants:'casualpants', casualpants:'casualpants', chinos:'casualpants', sweatpants:'sweatpants', joggers:'sweatpants', widelegpants:'widepants', leggings:'leggings', shorts:'shorts', skirt:'skirt', pencilskirt:'pencilskirt', miniskirt:'miniskirt', sneakers:'sneakers', boots:'boots', loafers:'leathershoes', leathershoes:'leathershoes', flats:'flats', heels:'heels', sandals:'sandals', handbag:'handbag', totebag:'handbag', crossbodybag:'crossbody', backpack:'backpack', cap:'cap', baseballcap:'cap', beanie:'beanie', buckethat:'bucket', widebrimhat:'widebrim', glasses:'glasses', eyeglasses:'glasses', sunglasses:'sunglasses', socks:'socks', scarf:'scarf', necklace:'necklace', earrings:'earring', watch:'watch', belt:'belt', tie:'tie', blouse:'blouse' };
+const aliases: Record<string, string> = { tshirt:'tee', longsleevetshirt:'longtee', shortsleevetshirt:'tee', tanktop:'tank', camisole:'cami', buttonupshirt:'shirt', shirt:'shirt', poloshirt:'polo', polo:'polo', sweater:'sweater', pullover:'sweater', turtleneck:'turtleneck', sweatshirt:'sweatshirt', hoodie:'hoodie', vest:'vest', cardigan:'cardigan', jacket:'jacket', denimjacket:'denimjacket', leatherjacket:'leatherjacket', blazer:'blazer', coat:'coat', trenchcoat:'coat', pufferjacket:'puffer', dress:'dress', slipdress:'slipdress', maxidress:'maxidress', jeans:'jeans', trousers:'trousers', pants:'casualpants', casualpants:'casualpants', chinos:'casualpants', sweatpants:'sweatpants', joggers:'sweatpants', widelegpants:'widepants', leggings:'leggings', shorts:'shorts', skirt:'skirt', pencilskirt:'pencilskirt', miniskirt:'miniskirt', sneakers:'sneakers', boots:'boots', loafers:'leathershoes', leathershoes:'leathershoes', flats:'flats', heels:'heels', sandals:'sandals', handbag:'handbag', totebag:'handbag', crossbodybag:'crossbody', backpack:'backpack', cap:'cap', baseballcap:'cap', beanie:'beanie', buckethat:'bucket', widebrimhat:'widebrim', glasses:'glasses', eyeglasses:'glasses', sunglasses:'sunglasses', socks:'socks', scarf:'scarf', necklace:'necklace', earrings:'earring', watch:'watch', belt:'belt', tie:'tie', blouse:'blouse', knitwear:'sweater', denimshorts:'shorts', cottonpants:'casualpants', formaltrousers:'trousers', minidress:'dress', mididress:'dress', casualdress:'dress', formaldress:'dress', windbreaker:'jacket', runningshoes:'sneakers', formalshoes:'leathershoes', slippers:'sandals', highheels:'heels', shoulderbag:'crossbody', clutch:'handbag', fedora:'widebrim', anklesocks:'socks', crewsocks:'socks', longsocks:'socks' };
+// 两边分类不同的款式，逐个列出，不放宽到其他款式。Bracelet、Ring、Visor 没有合适的类型，留给用户自己选。
+const crossGroup: Record<string, string> = { hoodie:'outer' };
 export function mappedType(r: RecordRow, types: Record<string,{cat:string}>): string {
   let t=aliases[norm(r.Subcategory)]??'';
   const sleeve=norm(r['Sleeve Length']), len=norm(r['Garment Length']);
@@ -33,21 +35,22 @@ export function mappedType(r: RecordRow, types: Record<string,{cat:string}>): st
   if(t==='shirt' && sleeve==='shortsleeve') t='shortshirt';
   if(t==='casualpants' && ['short','shortlength','shorts'].includes(len)) t='shorts';
   if(t==='dress' && ['maxi','maxilength'].includes(len)) t='maxidress';
-  return types[t]?.cat===groups[norm(r.Category)] ? t : '';
+  const group=groups[norm(r.Category)];
+  return group && types[t] && (types[t].cat===group || crossGroup[t]===group) ? t : '';
 }
 export function validate(r: RecordRow): string {
-  if(norm(r['Approval Status'])!=='approved') return '未确认满意，跳过';
-  if(!['owned','wishlist'].includes(norm(r['Item Status']))) return 'Owned / Wishlist 不明确';
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r['Unique ID'])) return 'Unique ID 不是 UUID';
-  if(!/^YJ-[A-Z0-9]+(?:-[A-Z0-9]+)+-\d{8}-\d{3,}$/i.test(r['Item ID'])) return 'Item ID 格式不正确';
-  if(!r['Item Name (CN)'] && !r['Item Name (EN)']) return '缺少衣物名称';
-  if(r['Processed Image File Name']!==r['Item ID']+'.png') return '修整图文件名不符合 Item ID.png';
-  if(r['Original Image File Name'] && ![...['jpg','jpeg','png','webp']].some(x=>r['Original Image File Name'].toLowerCase()===(r['Item ID']+'-ORIGINAL.'+x).toLowerCase())) return '原图文件名不符合 Item ID-ORIGINAL';
+  if(norm(r['Approval Status'])!=='approved') return '在 Gemini 里还没确认满意。回到 Gemini 告诉它“满意，请存起来”，再回来读取。';
+  if(!['owned','wishlist'].includes(norm(r['Item Status']))) return '没写清楚是已经有的，还是想买的。请在 Gemini 里说明，再回来读取。';
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r['Unique ID'])) return '资料编号不完整。请让 Gemini 把这件衣服重新存一次。';
+  if(!/^YJ-[A-Z0-9]+(?:-[A-Z0-9]+)+-\d{8}-\d{3,}$/i.test(r['Item ID'])) return '衣服编号的格式不对。请让 Gemini 把这件衣服重新存一次。';
+  if(!r['Item Name (CN)'] && !r['Item Name (EN)']) return '没有衣服名称。请让 Gemini 补上名称，再回来读取。';
+  if(r['Processed Image File Name']!==r['Item ID']+'.png') return '修好的图和编号对不上。请让 Gemini 用衣服编号给图片命名，再重新存一次。';
+  if(r['Original Image File Name'] && ![...['jpg','jpeg','png','webp']].some(x=>r['Original Image File Name'].toLowerCase()===(r['Item ID']+'-ORIGINAL.'+x).toLowerCase())) return '原来的照片和编号对不上。请让 Gemini 用“衣服编号-ORIGINAL”给原图命名，再重新存一次。';
   return '';
 }
 export function exactFile<T extends {name:string}>(files:T[], name:string): T|undefined {
   const matches=files.filter(f=>f.name===name);
-  if(matches.length>1) throw new Error('存在重名文件，请只保留一个：'+name);
+  if(matches.length>1) throw new Error('Drive 里有两张同名的图片：'+name+'。请删掉多余的那张，再回来读取。');
   return matches[0];
 }
 export function alphaStats(data: Uint8ClampedArray) {

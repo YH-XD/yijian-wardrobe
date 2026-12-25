@@ -8,11 +8,11 @@ test('shared Gem is the owner-supplied HTTPS link', () => {
   assert.equal(u.pathname, '/customize/skills/d/1PBGXBT-lQRplaZyvxPUJ3oj_KddXIYtl');
   assert.equal(u.searchParams.get('usp'), 'sharing');
 });
-test('both routes link externally, no automatic photo upload; ordinary photo entry follows Gem', () => {
+test('photo and Gemini are two equal choices; no automatic upload', () => {
   const add = readFileSync(new URL('../src/pages/add.tsx', import.meta.url), 'utf8');
   const imp = readFileSync(new URL('../src/pages/external.tsx', import.meta.url), 'utf8');
   for (const s of [add, imp]) assert.match(s, /href=\{GEMINI_GEM_URL\} target="_blank" rel="noopener noreferrer"/);
-  assert.ok(add.indexOf('前往 Gemini 智能修整') < add.indexOf('导入 / 读取 Google Drive'));
-  assert.ok(add.indexOf('导入 / 读取 Google Drive') < add.indexOf('普通拍照上传'));
-  assert.match(add, /\(showBasic \|\| Q.length > 0\) &&/);
+  const at = ['<h2>直接拍照</h2>', '<h2>Gemini 修图</h2>', '1. 打开 Gemini 修图', '2. 从 Google Drive 读取'].map(s => add.indexOf(s));
+  assert.ok(at.every(i => i > 0)); assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  assert.doesNotMatch(add, /showBasic|普通拍照上传/);
 });

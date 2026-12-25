@@ -1,18 +1,28 @@
-# YIJIAN / AI restoration import (pilot)
+# Gemini 修图和 Google Drive 读取
 
-## User flow
-1. In 衣见 > 添加衣服, tap **前往 Gemini 智能修整** first. This opens the owner-supplied shared [YIJIAN Gem](https://gemini.google.com/customize/skills/d/1PBGXBT-lQRplaZyvxPUJ3oj_KddXIYtl?usp=sharing) in a new tab. Sign in or obtain access if required; sharing access for other Google accounts has not yet been tested. No files are transferred automatically. You may also use ChatGPT or any external AI to restore the exact garment. Approve the result, record the garment in the 24-column Wardrobe Database, and keep original and restored images with matching names.
-2. In 衣见 > 添加衣服 > 导入 / 读取 Google Drive, use **从文件导入**. Download the Sheet as CSV (first tab with standard headers) and select the matching restored PNG and original image files. Select the correct existing local profile first.
-3. Review filename, category, status, and optional PNG transparency preview. Unknown subcategories require a manual type selection. Confirm selected rows. The app checks actual PNG signature and alpha, stores the PNG unchanged and preserves the original when supplied. All images, source metadata and item record are saved in a single IndexedDB transaction. Repeated UUID or Item ID within the profile is skipped.
-4. The built-in basic photo upload is still available as a collapsed fallback. The wardrobe and Wishlist contain the respective items. Back up using the existing settings tool. External metadata is retained in the item and backup. No independent JSON upload is needed.
+## 用户怎么用
+1. “添加衣服”有两个选择：**直接拍照**，或 **Gemini 修图**。
+2. 选 Gemini：先按“1. 打开 Gemini 修图”，在 Gemini 修好、确认满意并存起来。
+3. 回到衣见，按“2. 从 Google Drive 读取”，登录 Google。衣见自动找到主文件夹，列出新衣服；已经有的自动跳过。
+4. 每件的分类可以点一下修改。认不出的标明“请选分类”，选好才可以放进衣橱。按“放进衣橱”才会保存。
 
-## Optional Google Drive pilot
-This feature is **read-only** and requires an existing Google Cloud web OAuth client owned by the tester. No client secret, paid service, API key or backend is needed in the code. Enable the Drive API and configure a Web application OAuth client, approved test account(s), and the exact site origin (for production GitHub Pages: https://yh-xd.github.io; local testing: http://localhost:5310). Set the authorized OAuth scope to https://www.googleapis.com/auth/drive.readonly. Read-only is a restricted scope covering account Drive files; the application only lists the selected root, its known clothing folders and one level of subcategory folders, exports the first Sheet tab as CSV, and reads matching selected image files. Do not enable general-public use before Google's verification requirements and any applicable costs are assessed. In case of any costs, keep using the local import.
-Input client ID and private root folder link, consent, prepare login, connect and then review. Do not share folders publicly. The access token is session-memory only and is cleared from the import UI on reset/unmount (Google authorization itself can be revoked in Google Account). No Drive write, move, delete, continuous sync or Sheet write is implemented in this pilot.
-References: https://developers.google.com/workspace/drive/api/guides/api-specific-auth ; https://developers.google.com/identity/oauth2/web/guides/use-token-model
+找到不止一个同名主文件夹时，列出建立时间给用户选一次并记住（每个人的衣橱各记各的）。自动找不到时，可以在“其他方式”贴文件夹链接。没有 Client ID 时，可以用资料表（CSV）加图片。
 
-## Validation and known limits
-- Run `node --test tests/external-record.test.mjs` and `npm run build` on a complete checkout.
-- Node tests cover parsing, approved rows, mapping, filename duplicates, alpha statistics and mocked read-only Drive scan. TypeScript check passed in the source-only working copy. Full build assets, real browser import and live OAuth require a complete checkout/test account; not yet verified.
-- Transparent pixel detection is not a visual design-fidelity test; compare the original before approval. Geometry, material and color palette used for current 3D display are approximate, not scan-based reconstruction. The Sheet values are preserved verbatim in external.fields; current UI maps known categories and uses rendering defaults for unknown material.
-- A failed row is not written. Local import is not multi-device sync. No changes to the original photo or the existing AI restoration engine. No public data from the owner's private Drive should be committed.
+## 规则
+- **固定名称只写在 `src/logic/drive-names.ts`**，和 Gemini 助手约定好，不能改；用普通短横 `-`。早期用长横线 `—` 的文件夹仍然读得到。
+- 只读取。不写入、不移动、不删除。登录凭证只放在内存，离开页面就清掉。
+- 不读 `13 - My Outfits`、`14 - My Avatar`、`15 - Virtual Try-On`。
+- 修好的图和原图都原样保存，一个字节都不改。一件有问题只影响它自己。
+- Client ID 写在 `src/logic/site-config.ts`，可以公开。Client Secret 不需要，绝对不能放进代码。申请步骤和 Google 的限制见 [GOOGLE-CLIENT-ID.md](GOOGLE-CLIENT-ID.md)。
+- 不要提交私人 Drive 链接、用户照片或资料表。
+
+## 分类对应
+Gemini 的 61 种款式，58 种会自动对上，见 `tests/types61.test.mjs`。Visor、Bracelet、Ring 没有合适的类型，由用户自己选。Hoodie 在 Gemini 属于 Outerwear，在衣见属于上衣，只有它可以跨分类。
+
+## 测试
+- `node --test "tests/*.test.mjs"`
+- 先 `npm run build`，再 `node tests/browser/run.mjs drive <输出文件夹>`，还有 `files` 和 `upgrade <输出文件夹> <旧版 dist>`。用本机的 Edge 或 Chrome，Google 是假的。
+- 手机同一个 Wi-Fi 测试：`npm run build` 后 `npm run phone`。这种网址不能登录 Google，Drive 读取要在电脑的 `http://localhost:5310` 测。
+
+## 限制
+透明检查不代表衣服和原图一样，存之前要自己比对。贴图试穿和 3D 都是近似效果。
