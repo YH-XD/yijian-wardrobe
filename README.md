@@ -4,6 +4,8 @@
 
 不用注册，没有服务器。每个人打开网址，得到的是自己的衣橱，资料只存在自己的浏览器里。
 
+打开网站：https://yh-xd.github.io/yijian-wardrobe/
+
 接手开发请先读 [HANDOVER.md](HANDOVER.md)。
 
 ## 能做什么
@@ -43,7 +45,7 @@ npm run preview
 
 ## 部署
 
-推到 `main` 分支，GitHub Actions（`.github/workflows/pages.yml`）会自动构建并发布到 GitHub Pages。第一次需要在仓库的 Settings → Pages 把 Source 设为 **GitHub Actions**。
+推到 `main` 分支，GitHub Actions（`.github/workflows/pages.yml`）会自动构建并发布到 GitHub Pages。第一次需要在仓库的 Settings → Pages 把 Source 设为 **GitHub Actions**，并确认 Settings → Environments → `github-pages` 允许 `main` 分支发布。
 
 网站使用相对路径和 `#/` 路由，所以 `dist/` 也可以直接放到任何静态空间，包括子目录。必须用 HTTPS，否则离线缓存和定位不能用。
 
