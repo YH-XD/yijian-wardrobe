@@ -48,9 +48,10 @@ export function validate(r: RecordRow): string {
   if(r['Original Image File Name'] && ![...['jpg','jpeg','png','webp']].some(x=>r['Original Image File Name'].toLowerCase()===(r['Item ID']+'-ORIGINAL.'+x).toLowerCase())) return '原来的照片和编号对不上。请让 Gemini 用“衣服编号-ORIGINAL”给原图命名，再重新存一次。';
   return '';
 }
-export function exactFile<T extends {name:string}>(files:T[], name:string): T|undefined {
+/** 同名又同内容（Gemini 用“对话”模式会存两份）只用第一张；内容不同才请用户处理 */
+export function exactFile<T extends {name:string;md5Checksum?:string}>(files:T[], name:string): T|undefined {
   const matches=files.filter(f=>f.name===name);
-  if(matches.length>1) throw new Error('Drive 里有两张同名的图片：'+name+'。请删掉多余的那张，再回来读取。');
+  if(matches.length>1 && !matches.every(f=>f.md5Checksum && f.md5Checksum===matches[0].md5Checksum)) throw new Error('Drive 里有同名但内容不一样的图片：'+name+'。请打开看看，只留下你要的那张，再回来读取。');
   return matches[0];
 }
 export function alphaStats(data: Uint8ClampedArray) {

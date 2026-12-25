@@ -5,9 +5,13 @@ export interface Plan { fresh: { row: RecordRow; type: string }[]; known: number
 export const rowName = (r: RecordRow) => r['Item Name (CN)'] || r['Item Name (EN)'] || '没有名字的衣服';
 const low = (r: RecordRow, k: 'Unique ID' | 'Item ID') => r[k].toLowerCase();
 
+/** Gemini 有时把同一件记两行：编号、图片、状态都一样就是同一件，只留第一行 */
+const sameItem = (r: RecordRow) => (['Item ID', 'Processed Image File Name', 'Original Image File Name', 'Item Status', 'Approval Status'] as const).map(k => r[k].trim().toLowerCase()).join('\n');
+
 /** 把资料表分成三堆：新的、已经有的、有问题的。一件有问题只影响它自己。 */
-export function plan(rows: RecordRow[], files: { name: string }[], owned: { uniqueId: string; itemId: string }[], types: Record<string, { cat: string }>, from: 'drive' | 'files' = 'drive'): Plan {
+export function plan(all: RecordRow[], files: { name: string; md5Checksum?: string }[], owned: { uniqueId: string; itemId: string }[], types: Record<string, { cat: string }>, from: 'drive' | 'files' = 'drive'): Plan {
   const out: Plan = { fresh: [], known: 0, stuck: [] };
+  const met = new Set<string>(), rows = all.filter(r => { const k = sameItem(r); if (r['Item ID'] && met.has(k)) return false; met.add(k); return true; });
   const uid = new Set(owned.map(o => o.uniqueId.toLowerCase())), iid = new Set(owned.map(o => o.itemId.toLowerCase()));
   const count = (k: 'Unique ID' | 'Item ID') => { const m = new Map<string, number>(); for (const r of rows) m.set(low(r, k), (m.get(low(r, k)) ?? 0) + 1); return m; };
   const nu = count('Unique ID'), ni = count('Item ID');

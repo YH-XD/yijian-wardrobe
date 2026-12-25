@@ -10,7 +10,7 @@ import { ROOT_NAME } from '../logic/drive-names';
 import { GOOGLE_CLIENT_ID } from '../logic/site-config';
 import { Btn, Chips, go, Head, Icon, Sheet, toast } from '../ui/kit';
 
-type Source = { name: string; read: () => Promise<Blob> };
+type Source = { name: string; md5Checksum?: string; read: () => Promise<Blob> };
 type Entry = { key: string; row: RecordRow; type: string; on: boolean; state: 'wait' | 'ok' | 'bad'; why?: string; png?: Blob; url?: string };
 type Note = { title: string; next: string; gem?: boolean };
 const PAGE = 20;
@@ -57,7 +57,7 @@ export function External() {
       }
       res ??= await scanDrive(token.current, id); if (o.link === undefined) await remember(res);
       let rows: RecordRow[]; try { rows = records(res.csv); } catch { throw new DriveError('badsheet'); }
-      const d = res; setFrom(d.name); present(rows, d.files.map(f => ({ name: f.name, read: () => d.download(f) })), 'drive');
+      const d = res; setFrom(d.name); present(rows, d.files.map(f => ({ name: f.name, md5Checksum: f.md5Checksum, read: () => d.download(f) })), 'drive');
     } catch (e) { if (e instanceof DriveError && e.code === 'expired') token.current = ''; setNote(tell(e)); } finally { setBusy(''); }
   };
   const fromFiles = (c: typeof csv, p: File[]) => { clear(); setNote(null); if (c && p.length) present(c.rows, p.map(f => ({ name: f.name, read: async () => f })), 'files'); };

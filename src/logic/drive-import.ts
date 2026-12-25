@@ -45,7 +45,7 @@ export function parseFolder(input:string) {
   let u:URL;try{u=new URL(v);}catch{throw new DriveError('link');}if(u.origin!=='https://drive.google.com')throw new DriveError('link');
   const id=u.pathname.match(/\/folders\/([\w-]{10,})(?:\/|$)/)?.[1];if(!id)throw new DriveError('link');return id;
 }
-export type RemoteFile={id:string;name:string;mimeType:string;size?:string;createdTime?:string};
+export type RemoteFile={id:string;name:string;mimeType:string;size?:string;createdTime?:string;md5Checksum?:string};
 const folder='application/vnd.google-apps.folder', sheet='application/vnd.google-apps.spreadsheet';
 function api(token:string) {
   const get=async(path:string, q:Record<string,string>={})=>{
@@ -64,7 +64,7 @@ function api(token:string) {
   };
   const list=(parent:string)=>{
     if(!/^[\w-]+$/.test(parent))throw new DriveError('link');
-    return find("'"+parent+"' in parents and trashed = false",'id,name,mimeType,size');
+    return find("'"+parent+"' in parents and trashed = false",'id,name,mimeType,size,md5Checksum');
   };
   return {get,find,list};
 }

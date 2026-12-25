@@ -14,5 +14,6 @@ test('photo and Gemini are two equal choices; no automatic upload', () => {
   for (const s of [add, imp]) assert.match(s, /href=\{GEMINI_GEM_URL\} target="_blank" rel="noopener noreferrer"/);
   const at = ['<h2>直接拍照</h2>', '<h2>Gemini 修图</h2>', '1. 打开 Gemini 修图', '2. 从 Google Drive 读取'].map(s => add.indexOf(s));
   assert.ok(at.every(i => i > 0)); assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  assert.ok(add.indexOf('先点输入框旁边的“任务”，再上传衣服') > at[1] && add.indexOf('用“对话”会存两份') < at[2], 'the Task-mode reminder comes before the Gemini button');
   assert.doesNotMatch(add, /showBasic|普通拍照上传/);
 });

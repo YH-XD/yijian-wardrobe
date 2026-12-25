@@ -58,4 +58,13 @@ test('one bad item never blocks the others', () => {
   const why = Object.fromEntries(p.stuck.map(s => [s.name, s.why])); assert.match(why['衣服2'], /还没确认满意/); assert.match(why['衣服3'], /找不到修好的图.*00 - Inbox/); assert.match(why['衣服4'], /找不到原来的照片.*12 - Original Photos/); assert.match(why['衣服5'], /同一个编号/);
 });
 test('reading again after import finds nothing new', () => { const p = plan([a], pics(a), [{ uniqueId: a['Unique ID'], itemId: a['Item ID'] }], TYPES); assert.deepEqual([p.fresh.length, p.known, p.stuck.length], [0, 1, 0]); });
+test('the same picture saved twice is used once, and the same item recorded twice is offered once', () => {
+  const b = item(2), twice = [...pics(a), ...pics(a)].map((f, i) => ({ ...f, md5Checksum: 'm' + i % 2 })), again = { ...a, 'Unique ID': b['Unique ID'], 'Last Updated': '2026-12-26' };
+  const p = plan([a, again, b], [...twice, ...pics(b)], [], TYPES); assert.deepEqual(p.fresh.map(f => f.row['Unique ID']), [a['Unique ID'], b['Unique ID']]); assert.equal(p.stuck.length, 0);
+  assert.equal(plan([a, again], twice, [{ uniqueId: a['Unique ID'], itemId: a['Item ID'] }], TYPES).known, 1);
+});
+test('same name but different content, or a changed status, still asks the user', () => {
+  const f = pics(a), p = plan([a], [{ ...f[0], md5Checksum: 'x' }, { ...f[0], md5Checksum: 'y' }, f[1]], [], TYPES); assert.match(p.stuck[0].why, /内容不一样/);
+  assert.equal(plan([a, { ...a, 'Item Status': 'Wishlist' }], f, [], TYPES).fresh.length, 0);
+});
 test('two pictures with one name are reported for that item only', () => { const b = item(2), p = plan([a, b], [...pics(a), pics(a)[0], ...pics(b)], [], TYPES); assert.equal(p.fresh.length, 1); assert.match(p.stuck[0].why, /同名/); });
