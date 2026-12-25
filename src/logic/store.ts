@@ -8,14 +8,15 @@ import { TYPES, type Cat } from './taxonomy';
 
 export type Status = 'ok' | 'wash' | 'lent' | 'idle' | 'sell' | 'donate' | 'gone';
 export const STATUS: Record<Status, string> = { ok: '可以穿', wash: '清洗中', lent: '借出去了', idle: '先收起来', sell: '想卖掉', donate: '想捐掉', gone: '已处理' };
-export interface Item { id: string; profile: string; closet: 'mine' | 'wish'; type: string; name: string; colors: Color[]; pattern: string; fabric: Fabric; seasons: string[]; styles: string[]; occasions: string[]; brand: string; price: number; boughtAt: string; status: Status; who?: string; fav: boolean; note: string; link: string; cut?: Cut; height?: number; vec?: number[]; createdAt: number; rev: number; hasBack?: boolean; demo?: boolean; sellPrice?: number }
+export interface ExternalSource { uniqueId: string; itemId: string; fields: Record<string, string>; }
+export interface Item { external?: ExternalSource; id: string; profile: string; closet: 'mine' | 'wish'; type: string; name: string; colors: Color[]; pattern: string; fabric: Fabric; seasons: string[]; styles: string[]; occasions: string[]; brand: string; price: number; boughtAt: string; status: Status; who?: string; fav: boolean; note: string; link: string; cut?: Cut; height?: number; vec?: number[]; createdAt: number; rev: number; hasBack?: boolean; demo?: boolean; sellPrice?: number }
 export type Pickable = Pick<Item, 'type'>;
 export interface Outfit { id: string; profile: string; name: string; items: string[]; tuck?: boolean; createdAt: number; fav?: boolean }
 export interface Day { id: string; date: string; profile: string; items: string[]; event: string; note: string; worn: boolean }
 export interface Profile { id: string; name: string; body: BodyParams; tone?: { season: string; warm: number; light: number }; figure?: string; faceRect?: number[]; size?: { shoulder?: number; bust?: number; waist?: number; hip?: number } }
 export interface Idea { id: string; title: string; from: string; createdAt: number; code?: string; img?: boolean }
 export interface Trip { id: string; place: string; from: string; to: string; items: string[]; done: string[]; plan: { date: string; items: string[]; lo: number; hi: number; rain: number }[]; extra: string[] }
-export interface Settings { level: 1 | 2; profile: string; city: string; lat?: number; lon?: number; currency: string; tour: boolean; repeatDays: number; idleDays: number; agreed?: string[] }
+export interface Settings { level: 1 | 2; profile: string; city: string; lat?: number; lon?: number; currency: string; tour: boolean; repeatDays: number; idleDays: number; agreed?: string[]; drive?: Record<string, { id: string; name: string }> }
 interface State { ready: boolean; error: string; items: Item[]; outfits: Outfit[]; days: Day[]; profiles: Profile[]; ideas: Idea[]; trips: Trip[]; set: Settings; look: string[]; tuck: boolean }
 export const S: State = { ready: false, error: '', items: [], outfits: [], days: [], profiles: [], ideas: [], trips: [], look: [], tuck: false, set: { level: 1, profile: 'me', city: '', currency: 'RM', tour: false, repeatDays: 7, idleDays: 60 } };
 const subs = new Set<() => void>(); let ver = 0; export const bump = () => { ver++; Object.assign(S, { items: [...S.items], days: [...S.days], outfits: [...S.outfits], profiles: [...S.profiles], ideas: [...S.ideas], trips: [...S.trips] }); /* new lists, so anything computed from them is worked out again */ subs.forEach(f => f()); };
@@ -39,6 +40,26 @@ export async function boot() {
 const upsert = <T extends { id: string }>(a: T[], v: T, front = true) => { const i = a.findIndex(x => x.id === v.id); if (i >= 0) a[i] = v; else front ? a.unshift(v) : a.push(v); };
 export const saveSet = (p: Partial<Settings>) => { S.set = { ...S.set, ...p }; bump(); return put('kv', 'set', S.set); };
 export const saveItem = async (i: Item) => { await put('items', i.id, i); upsert(S.items, { ...i }); bump(); };
+/** Import images and metadata atomically, without modifying existing items. */
+export async function saveExternalItem(i: Item, cut: Blob, thumb: Blob, original?: Blob): Promise<boolean> {
+  const d = await db();
+  const inserted = await new Promise<boolean>((resolve, reject) => {
+    const t = d.transaction(['items', 'img'], 'readwrite'), items = t.objectStore('items'), images = t.objectStore('img');
+    let added = false;
+    const q = items.getAll();
+    q.onsuccess = () => {
+      const duplicate = (q.result as Item[]).some(x => x.id === i.id || (x.profile === i.profile && x.external && (x.external.uniqueId.toLowerCase() === i.external!.uniqueId.toLowerCase() || x.external.itemId.toLowerCase() === i.external!.itemId.toLowerCase())));
+      if (duplicate) return;
+      items.add(i, i.id); images.put(cut, 'cut:' + i.id); images.put(thumb, 'thumb:' + i.id);
+      if (original) images.put(original, 'photo:' + i.id);
+      added = true;
+    };
+    t.oncomplete = () => resolve(added);
+    t.onerror = t.onabort = () => reject(new Error('入库失败，请检查浏览器储存空间后重试'));
+  });
+  if (inserted) { upsert(S.items, i); bump(); }
+  return inserted;
+}
 export const saveOutfit = async (o: Outfit) => { await put('outfits', o.id, o); upsert(S.outfits, o); bump(); }; export const delOutfit = async (id: string) => { await del('outfits', id); S.outfits = S.outfits.filter(o => o.id !== id); bump(); };
 export const saveDay = async (d: Day) => { if (!d.items.length && !d.event && !d.note) { await del('days', d.id); S.days = S.days.filter(x => x.id !== d.id); } else { await put('days', d.id, d); upsert(S.days, d); } bump(); };
 export const saveProfile = async (p: Profile) => { upsert(S.profiles, p, false); bump(); await put('profiles', p.id, p); };
