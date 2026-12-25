@@ -153,3 +153,8 @@ input[type=date] { min-width: 0; width: 100%; padding-inline: 10px; }
 .fit .bar>.ibtn[data-t]{height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px}
 .fit .bar>.ibtn[data-t]::after{content:attr(data-t);font-size:12.5px;line-height:1.2;white-space:nowrap}
 .fit .bar>.ibtn[data-t] svg{width:20px;height:20px}
+
+
+/* Shared Gemini launch is an external link, presented as the primary action. */
+.btn.gem-link { color: var(--ink); text-decoration: none; }
+.btn.gem-link:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { GEMINI_GEM_URL } from '../logic/ai-provider';
 import { TYPES, CATS } from '../logic/taxonomy';
 import { S, useStore } from '../logic/store';
 import { exactFile, mappedType, records, validate, type RecordRow } from '../logic/external-record';
@@ -45,7 +46,7 @@ export function External() {
     }}finally{setBusy(false);setStatus('完成：新增 '+saved+' 件，重复 '+skipped+' 件，失败 '+failed+' 件。失败记录可重新选择文件再试。');}
   };
   return <section class="page"><Head title="AI 修整图导入" back="add" sub="保留修整后的真实 PNG，不再重新修衣。" />
-    <div class="panels"><section class="panel"><h2>选择导入方式</h2><div class="row"><Btn kind={mode==='local'?'main':'plain'} disabled={busy} onClick={()=>{reset();setMode('local');}}>从文件导入</Btn><Btn kind={mode==='drive'?'main':'plain'} disabled={busy} onClick={()=>{reset();setMode('drive');}}>Google Drive（测试）</Btn></div>
+    <div class="panels"><section class="panel"><h2>还没有修整衣服？</h2><p class="hint">先打开衣见专属助手，确认满意并保存至自己的 Google Drive，再回到这里导入。</p><a class="btn main gem-link" href={GEMINI_GEM_URL} target="_blank" rel="noopener noreferrer">前往 Gemini 智能修整</a></section><section class="panel"><h2>选择导入方式</h2><div class="row"><Btn kind={mode==='local'?'main':'plain'} disabled={busy} onClick={()=>{reset();setMode('local');}}>从文件导入</Btn><Btn kind={mode==='drive'?'main':'plain'} disabled={busy} onClick={()=>{reset();setMode('drive');}}>Google Drive（测试）</Btn></div>
     <p class="hint">导入只写入本机衣橱「{S.profiles.find(p=>p.id===profile)?.name??profile}」，不会移动或修改 Google Drive 文件。请选择已确认满意的商品图。</p>
     {mode==='local'?<><p>在 Google Sheet 下载 Wardrobe Database 为 CSV，再选中对应的修整 PNG 和原始照片。</p><label class="field">1. 选择 CSV<input type="file" accept=".csv,text/csv" disabled={busy} onChange={async e=>{const f=e.currentTarget.files?.[0];if(!f)return;try{if(f.size>5e6)throw new Error('CSV 太大');prepare(records(await f.text()),files);setDbName(f.name);setStatus('');}catch(e){setStatus(msg(e));}}}/></label><label class="field">2. 选择照片（可多选）<input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>setLocalFiles(Array.from(e.currentTarget.files??[]))}/></label><p class="hint">已选 {files.length} 张图片。</p></>:<>
       <p class="warn">仅供自己账号测试。需自有 Google Cloud Web OAuth Client ID（开启 Drive API、授权本网站 origin、添加测试用户）。Google 的只读权限覆盖整个 Drive，但衣见仅查询指定目录；不储存令牌，不写入云端。公开使用须先完成 Google 审核。</p>
