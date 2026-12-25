@@ -3,5 +3,5 @@ dist
 .claude
 *.log
 dev
-lab.html
+lab*.html
 测试结果
